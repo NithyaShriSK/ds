@@ -1,74 +1,86 @@
-
-class Boundary:
-    def __init__(self, x, y, w, h):
-        self.x = x  
-        self.y = y  
-        self.w = w  
-        self.h = h  
-
-    def contains(self, point):
-        return (self.x - self.w <= point[0] <= self.x + self.w and
-                self.y - self.h <= point[1] <= self.y + self.h)
+# Create boundary
+def create_boundary(x, y, w, h):
+    return {'x': x, 'y': y, 'w': w, 'h': h}
 
 
+# Check if point is inside boundary
+def contains(boundary, point):
+    return (boundary['x'] - boundary['w'] <= point[0] <= boundary['x'] + boundary['w'] and
+            boundary['y'] - boundary['h'] <= point[1] <= boundary['y'] + boundary['h'])
 
-class QuadTree:
-    def __init__(self, boundary, capacity):
-        self.boundary = boundary
-        self.capacity = capacity
-        self.points = []
-        self.divided = False
 
-    def subdivide(self):
-        x, y, w, h = self.boundary.x, self.boundary.y, self.boundary.w/2, self.boundary.h/2
-        
-        self.nw = QuadTree(Boundary(x-w, y-h, w, h), self.capacity)
-        self.ne = QuadTree(Boundary(x+w, y-h, w, h), self.capacity)
-        self.sw = QuadTree(Boundary(x-w, y+h, w, h), self.capacity)
-        self.se = QuadTree(Boundary(x+w, y+h, w, h), self.capacity)
-        
-        self.divided = True
+# Create QuadTree
+def create_quadtree(boundary, capacity):
+    return {
+        'boundary': boundary,
+        'capacity': capacity,
+        'points': [],
+        'divided': False,
+        'children': []
+    }
 
-    def insert(self, point):
-        if not self.boundary.contains(point):
-            return False
 
-        if len(self.points) < self.capacity:
-            self.points.append(point)
-            return True
-        else:
-            if not self.divided:
-                self.subdivide()
+# Subdivide
+def subdivide(qt):
+    x = qt['boundary']['x']
+    y = qt['boundary']['y']
+    w = qt['boundary']['w'] / 2
+    h = qt['boundary']['h'] / 2
 
-            return (self.nw.insert(point) or
-                    self.ne.insert(point) or
-                    self.sw.insert(point) or
-                    self.se.insert(point))
+    qt['children'] = [
+        create_quadtree(create_boundary(x-w, y-h, w, h), qt['capacity']),  # NW
+        create_quadtree(create_boundary(x+w, y-h, w, h), qt['capacity']),  # NE
+        create_quadtree(create_boundary(x-w, y+h, w, h), qt['capacity']),  # SW
+        create_quadtree(create_boundary(x+w, y+h, w, h), qt['capacity'])   # SE
+    ]
 
-    def search(self, point):
-        if not self.boundary.contains(point):
-            return False
+    qt['divided'] = True
 
-        if point in self.points:
-            return True
 
-        if self.divided:
-            return (self.nw.search(point) or
-                    self.ne.search(point) or
-                    self.sw.search(point) or
-                    self.se.search(point))
-
+# Insert point
+def insert(qt, point):
+    if not contains(qt['boundary'], point):
         return False
 
+    if len(qt['points']) < qt['capacity']:
+        qt['points'].append(point)
+        return True
+    else:
+        if not qt['divided']:
+            subdivide(qt)
+
+        for child in qt['children']:
+            if insert(child, point):
+                return True
+
+    return False
 
 
-boundary = Boundary(0, 0, 10, 10)
-qt = QuadTree(boundary, 2)
+# Search point
+def search(qt, point):
+    if not contains(qt['boundary'], point):
+        return False
+
+    if point in qt['points']:
+        return True
+
+    if qt['divided']:
+        for child in qt['children']:
+            if search(child, point):
+                return True
+
+    return False
+
+
+# ----------- MAIN PROGRAM -----------
+
+boundary = create_boundary(0, 0, 10, 10)
+qt = create_quadtree(boundary, 2)
 
 cities = [(2,3), (5,5), (-3,-2), (7,8)]
 
 for city in cities:
-    qt.insert(city)
+    insert(qt, city)
 
-print("City (5,5) found:", qt.search((5,5)))
-print("City (1,1) found:", qt.search((1,1)))
+print("City (5,5) found:", search(qt, (5,5)))
+print("City (1,1) found:", search(qt, (1,1)))
